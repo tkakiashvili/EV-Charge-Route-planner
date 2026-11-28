@@ -1,0 +1,68 @@
+EV Charge Route - What the dataset does NOT contain
+====================================================
+
+Dataset: AFDC Alternative Fuel Stations, electric stations only,
+downloaded Nov 27 2026 (file: data/alt_fuel_stations (Nov 27 2026).csv).
+Counts below were measured directly from that file (107,179 rows).
+
+Because these things are missing, the app has to use clearly labeled
+assumptions instead. Each item could make the plan more accurate if a
+real source for it were added later.
+
+1. Charging power (kW)
+   The CSV only says how many ports a station has per level (Level 1,
+   Level 2, DC fast). It does not say how fast they charge (e.g. 50 kW vs
+   350 kW). Real charging time depends heavily on this, so the app uses a
+   fixed assumed charging time per stop.
+
+2. The car's own charging curve and battery size
+   Different cars charge at different speeds and slow down at different
+   battery levels. The dataset is about stations, not cars, so it cannot
+   tell us how long a specific car needs to charge.
+
+3. Real road distance and road network
+   There are no roads in the data, only station coordinates. The app uses
+   straight-line distance, which is always shorter than real driving
+   distance, so real trips will be longer than the simulation says.
+
+4. Real driving speed and traffic
+   No speed limits, traffic or road type. The app uses one assumed
+   average speed for the whole trip.
+
+5. Energy use factors: terrain, elevation, weather, temperature, load
+   Hills, cold weather, heating/AC, wind and cargo all change how far a
+   car actually goes on a charge. None of this is in the data, so the
+   app treats the user's full-charge range as fixed.
+
+6. Live availability and waiting time
+   The "Status Code" is a snapshot (E = available, T = temporarily
+   unavailable, P = planned). It does not show whether a port is in use
+   right now, broken, or has a queue. Waiting time is not included.
+
+7. Price
+   "EV Pricing" is filled in for only 15,501 of 107,179 stations, and it
+   is free text, not numbers. The app cannot calculate trip cost.
+
+8. Exact car-to-station compatibility
+   The data lists connector types (J1772, J1772COMBO/CCS, CHADEMO, TESLA,
+   NEMA...) but the app does not know which connector the user's car
+   uses, and adapters are not covered.
+
+9. Opening hours in usable form
+   "Access Days Time" is free text (e.g. "24 hours daily",
+   "5:30am-9pm; pay lot"), so the app cannot reliably check whether a
+   station is open at the moment the car arrives.
+
+10. Data freshness per station
+    "Date Last Confirmed" is missing for 498 stations, and "Updated At"
+    ranges from 2021 to Nov 2026. Some records may be out of date.
+
+11. Coordinate precision
+    98,115 stations have GPS coordinates; the rest were placed by
+    geocoding their address (Geocode Status 200-x), which can be less
+    precise.
+
+12. Border crossing
+    The file includes 91,880 US and 15,299 Canadian stations. It contains
+    nothing about border crossings, documents, or rules, so a US-Canada
+    trip is planned like any other straight-line trip.
