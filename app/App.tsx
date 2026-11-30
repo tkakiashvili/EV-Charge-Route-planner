@@ -1,127 +1,84 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import type { RouteResult } from "@/lib/simulate";
 import ChatPlanner from "./ChatPlanner";
-import { dict, type Assumptions, type Lang } from "./i18n";
+import { Icon } from "./icons";
+import type { Assumptions } from "./i18n";
+import { useLang } from "./LangContext";
 
 type Props = {
   places: string[];
-  stats: { stations: number; fast: number; places: number };
   assumptions: Assumptions;
+  example: RouteResult | null;
 };
 
-function Logo() {
-  return (
-    <svg className="logo" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-      <rect x="1" y="1" width="30" height="30" rx="9" fill="var(--accent)" />
-      <path d="M18 5 9 18h6l-2 9 10-14h-6l1-8z" fill="var(--accent-text)" />
-    </svg>
-  );
-}
-
-export default function App({ places, stats, assumptions }: Props) {
-  const [lang, setLang] = useState<Lang>("en");
-  const t = dict[lang];
-
-  useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+export default function App({ places, assumptions, example }: Props) {
+  const { lang, t } = useLang();
 
   return (
-    <>
-      <header className="site-header">
-        <div className="header-inner">
-          <a href="#top" className="brand">
-            <Logo />
-            <span>EV Charge Route</span>
-          </a>
-          <nav className="nav">
-            <a href="#planner">{t.nav.planner}</a>
-            <a href="#about">{t.nav.about}</a>
-            <div className="lang-toggle" role="group" aria-label="Language">
-              <button type="button" className={lang === "en" ? "active" : ""} aria-pressed={lang === "en"} onClick={() => setLang("en")}>
-                EN
-              </button>
-              <button type="button" className={lang === "ka" ? "active" : ""} aria-pressed={lang === "ka"} onClick={() => setLang("ka")}>
-                ქა
-              </button>
-            </div>
-          </nav>
+    <main id="top">
+      <section className="band">
+        <div className="band-inner">
+          <h1>{t.hero.title}</h1>
+          <p>{t.hero.text}</p>
+          <ul className="chips">
+            {t.chips(assumptions).map((c) => (
+              <li key={c.label} className="chip">
+                <Icon name={c.icon} size={22} />
+                <span>
+                  <strong>{c.value}</strong>
+                  <small>{c.label}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-      </header>
+      </section>
 
-      <main id="top">
-        <section className="hero">
-          <div className="hero-inner">
-            <span className="pill">{t.hero.badge}</span>
-            <h1>{t.hero.title}</h1>
-            <p>{t.hero.text}</p>
-            <a className="cta" href="#planner">{t.hero.cta}</a>
-            <div className="hero-stats">
-              {t.hero.stats(stats).map((s) => (
-                <div key={s.label} className="hero-stat">
-                  <strong>{s.value}</strong>
-                  <span>{s.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+      <div className="container" id="planner">
+        <ChatPlanner places={places} lang={lang} t={t} example={example} />
+
+        <Link href="/survey" className="callout">
+          <span className="callout-icon">
+            <Icon name="car" size={22} />
+          </span>
+          <span className="callout-text">{t.callout.text}</span>
+          <span className="callout-link">{t.callout.link} →</span>
+        </Link>
+
+        <section className="how" aria-labelledby="how-title">
+          <h2 id="how-title">{t.how.title}</h2>
+          <ol className="steps">
+            {t.how.steps(assumptions).map((s, i) => (
+              <li key={s.text} className="step">
+                <span className="step-icon">
+                  <Icon name={s.icon} size={26} />
+                  <span className="step-num">{i + 1}</span>
+                </span>
+                <p>{s.text}</p>
+              </li>
+            ))}
+          </ol>
         </section>
 
-        <div className="container">
-          <p className="notice" id="planner">{t.notice(assumptions)}</p>
-          <ChatPlanner places={places} lang={lang} t={t} />
-
-          <section className="card about" id="about">
-            <h2>{t.about.title}</h2>
-            <div className="about-grid">
-              <div>
-                <h3>{t.about.dataTitle}</h3>
-                <p>{t.about.dataText}</p>
-                <h3>{t.about.limitsTitle}</h3>
-                <ul>
-                  {t.about.limits.map((l) => (
-                    <li key={l}>{l}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h3>{t.about.howTitle}</h3>
-                <ol>
-                  {t.about.how(assumptions).map((l) => (
-                    <li key={l}>{l}</li>
-                  ))}
-                </ol>
-                <h3>{t.about.assumptionsTitle}</h3>
-                <ul>
-                  {t.about.assumptions(assumptions).map((l) => (
-                    <li key={l}>{l}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <p className="honest">{t.about.honest}</p>
-          </section>
-        </div>
-      </main>
-
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <div className="brand small">
-            <Logo />
-            <span>EV Charge Route</span>
-          </div>
-          <p>
-            {t.footer.source}{" "}
-            <a href="https://afdc.energy.gov/data_download/new" target="_blank" rel="noreferrer">
-              afdc.energy.gov/data_download/new
-            </a>
-          </p>
-          <p>
-            <strong>{t.footer.downloaded}</strong> {t.footer.sim}
-          </p>
-        </div>
-      </footer>
-    </>
+        <section className="limits" aria-labelledby="limits-title">
+          <h2 id="limits-title">{t.limitsShort.title}</h2>
+          <ul className="limit-grid">
+            {t.limitsShort.items.map((l) => (
+              <li key={l.text}>
+                <span className="limit-icon">
+                  <Icon name={l.icon} size={20} />
+                </span>
+                {l.text}
+              </li>
+            ))}
+          </ul>
+          <Link href="/about" className="more">
+            {t.limitsShort.more} →
+          </Link>
+        </section>
+      </div>
+    </main>
   );
 }

@@ -1,3 +1,5 @@
+import type { IconName } from "./icons";
+
 export type Lang = "en" | "ka";
 
 const fmtTime = (lang: Lang, min: number) => {
@@ -6,8 +8,6 @@ const fmtTime = (lang: Lang, min: number) => {
   if (lang === "ka") return h > 0 ? `${h} სთ ${m} წთ` : `${m} წთ`;
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
 };
-
-const nf = (n: number) => n.toLocaleString("en-US");
 
 export type Assumptions = {
   corridorKm: number;
@@ -20,20 +20,85 @@ export type Assumptions = {
 export const dict = {
   en: {
     langName: "English",
-    nav: { planner: "Planner", about: "About us" },
+    nav: { planner: "Planner", survey: "Survey", about: "About the data" },
+    auth: {
+      title: "Sign in to EV Charge Route",
+      text: "Plan charging stops for EV trips in the US and Canada, ask the assistant about chargers, and help us with a short survey.",
+      button: "Continue with Google",
+      wait: "Opening Google…",
+      failed: "Sign-in did not work. Please try again.",
+      note: "We use your Google name and email only to link your survey answers and trip feedback to you.",
+      signOut: "Sign out",
+    },
+    survey: {
+      title: "Help us understand EV trips",
+      intro: "5 short questions about planning charging on longer trips. About 3 minutes. Your answers are saved with your Google name and email.",
+      q1: "When did you last have a charging problem on a trip?",
+      q2: "How do you plan charging stops now, and what is the hardest part?",
+      q3: "How often do you take trips longer than your car's range?",
+      q4: "Which apps or tools have you tried, and what didn't you like?",
+      q5: "What result would help you most?",
+      freq: { weekly: "Every week", monthly: "Every month", few_per_year: "A few times a year", rarely: "Rarely or never" } as Record<string, string>,
+      placeholder: "Your answer",
+      consent: "I agree that my answers, with my Google name and email, are saved in a Google Sheet and used for this student project.",
+      submit: "Send answers",
+      sending: "Sending…",
+      done: "Saved. Thank you for your answers.",
+      again: "Answer again",
+    },
+    feedback: {
+      question: "Was this plan useful?",
+      yes: "Yes",
+      no: "No",
+      comment: "What should be better? (optional)",
+      send: "Send",
+      note: "Saved with your Google name and email to improve this project.",
+      done: "Thank you. Your feedback is saved.",
+    },
+    saveErrors: {
+      no_consent: "Please tick the consent box to send your answers.",
+      unauthorized: "Your sign-in has expired. Please reload the page and sign in again.",
+      empty: "Please answer at least one question.",
+      not_configured: "Saving is not set up on this server yet.",
+      save_failed: "Could not save right now. Please try again.",
+      network: "Could not reach the server. Check your connection and try again.",
+      bad_request: "Could not save right now. Please try again.",
+    } as Record<string, string>,
+    callout: { text: "Do you drive an EV? Answer 5 short questions and help improve this planner.", link: "Take the survey" },
     hero: {
-      badge: "Simulation · US & Canada",
-      title: "Plan your EV charging stops before you go",
-      text: "Pick a start and a destination, enter your battery level and range, and see where you would need to charge, how long the trip could take and how many chargers you would reach. Then ask the assistant follow-up questions.",
-      cta: "Plan a trip",
-      stats: (s: { stations: number; fast: number; places: number }) => [
-        { value: nf(s.stations), label: "charging stations in the data" },
-        { value: nf(s.fast), label: "public DC fast chargers usable as stops" },
-        { value: nf(s.places), label: "places to choose from" },
+      title: "Plan EV charging stops for a trip in the US or Canada",
+      text: "A simulation with straight-line distances and these assumptions. Real trips take longer.",
+    },
+    chips: (a: Assumptions) => [
+      { icon: "speed" as IconName, value: `${a.averageSpeedKmh} km/h`, label: "average speed" },
+      { icon: "clock" as IconName, value: `${a.chargeMinutesPerStop} min`, label: "per charging stop" },
+      { icon: "battery" as IconName, value: `${a.chargeToPercent}%`, label: "charge up to" },
+      { icon: "shield" as IconName, value: `${a.reservePercent}%`, label: "battery reserve" },
+      { icon: "corridor" as IconName, value: `${a.corridorKm} km`, label: "search corridor" },
+      { icon: "line" as IconName, value: "Straight line", label: "not real roads" },
+    ],
+    how: {
+      title: "How the simulation works",
+      steps: (a: Assumptions) => [
+        { icon: "pin" as IconName, text: "Choose a start and a destination" },
+        { icon: "corridor" as IconName, text: `Find DC fast chargers within ${a.corridorKm} km of the straight line` },
+        { icon: "car" as IconName, text: `Drive to the farthest one in range, keeping a ${a.reservePercent}% reserve` },
+        { icon: "bolt" as IconName, text: `Charge to ${a.chargeToPercent}% in ${a.chargeMinutesPerStop} min, repeat until you arrive` },
       ],
     },
-    notice: (a: Assumptions) =>
-      `This is a simulation, not real road routing. It uses straight-line distances and assumed values: ${a.averageSpeedKmh} km/h average speed, ${a.chargeMinutesPerStop} min per charging stop (up to ${a.chargeToPercent}%), ${a.reservePercent}% battery reserve, chargers within ${a.corridorKm} km of the line. Real trips will be longer.`,
+    limitsShort: {
+      title: "What the data can't tell",
+      items: [
+        { icon: "speed" as IconName, text: "Charging power (kW)" },
+        { icon: "road" as IconName, text: "Real roads and traffic" },
+        { icon: "signal" as IconName, text: "Live availability" },
+        { icon: "tag" as IconName, text: "Prices (listed for few stations)" },
+        { icon: "plug" as IconName, text: "Which cars can use a station" },
+        { icon: "globe" as IconName, text: "Border-crossing rules" },
+      ],
+      more: "Full details about the data and the simulation",
+    },
+    back: "Back to the planner",
     planner: {
       title: "Route planner",
       start: "Start",
@@ -62,6 +127,7 @@ export const dict = {
       network: "Could not reach the server. Check your connection and try again.",
       errors: {
         bad_request: "The request was not valid.",
+        unauthorized: "Your sign-in has expired. Please reload the page and sign in again.",
         empty: "Please type a message.",
         too_long: "Message is too long (max 2000 characters).",
         missing_key: "The server is missing its Gemini API key.",
@@ -98,9 +164,20 @@ export const dict = {
       stuckLabel: "Cannot continue",
       stuckText: (rem: number) => `${rem} km (straight line) still to go, no charger in range.`,
       arriveWith: (p: number) => `Arrive with ${p}%`,
-      stopLine: (km: number, a: number, d: number, min: number) => `${km} km from start · ${a}% → ${d}% · ${min} min charging`,
+      fromStart: (km: number) => `${km} km from start`,
+      chargeFor: (min: number) => `${min} min charging`,
+      startWith: (p: number) => `Leave with ${p}%`,
       ports: (n: number) => `${n} DC fast ports`,
+      km: "km",
+      example: "Example",
+      exampleHint: "Plan your own trip with the form.",
       time: (min: number) => fmtTime("en", min),
+      map: {
+        aria: "Map of the planned route",
+        route: "Straight-line route",
+        stop: "Charging stop",
+        stuck: "Not reachable",
+      },
       chart: {
         title: "Battery level along the trip",
         subtitle: "Simulated battery % by km driven (straight line). Vertical jumps are charging stops.",
@@ -150,24 +227,91 @@ export const dict = {
       source: "Data source: U.S. Department of Energy, Alternative Fuels Data Center (AFDC), Alternative Fuel Stations, fuel type Electric, US and Canada, all statuses.",
       downloaded: "Downloaded Nov 27 2026.",
       sim: "Simulation for planning ideas only, not navigation.",
+      privacy: "Privacy Policy",
+      terms: "Terms of Service",
     },
   },
   ka: {
     langName: "ქართული",
-    nav: { planner: "დამგეგმავი", about: "ჩვენს შესახებ" },
+    nav: { planner: "დამგეგმავი", survey: "გამოკითხვა", about: "მონაცემების შესახებ" },
+    auth: {
+      title: "შესვლა EV Charge Route-ში",
+      text: "დაგეგმეთ ელექტრომობილის დატენვის გაჩერებები აშშ-სა და კანადაში, ჰკითხეთ ასისტენტს დამტენების შესახებ და დაგვეხმარეთ მოკლე გამოკითხვით.",
+      button: "Google-ით გაგრძელება",
+      wait: "იხსნება Google…",
+      failed: "შესვლა ვერ მოხერხდა. სცადეთ თავიდან.",
+      note: "თქვენს Google სახელსა და ელფოსტას ვიყენებთ მხოლოდ იმისთვის, რომ გამოკითხვის პასუხები და მარშრუტის შეფასება თქვენ დაგიკავშიროთ.",
+      signOut: "გასვლა",
+    },
+    survey: {
+      title: "დაგვეხმარეთ ელექტრომობილით მგზავრობის უკეთ გაგებაში",
+      intro: "5 მოკლე კითხვა გრძელ მგზავრობაზე დატენვის დაგეგმვის შესახებ. დაახლოებით 3 წუთი. პასუხები შეინახება თქვენი Google სახელითა და ელფოსტით.",
+      q1: "ბოლოს როდის შეგექმნათ დატენვის პრობლემა მგზავრობისას?",
+      q2: "ახლა როგორ გეგმავთ დატენვის გაჩერებებს და რა არის ყველაზე რთული?",
+      q3: "რამდენად ხშირად მგზავრობთ მანქანის სრული დატენვის მანძილზე მეტს?",
+      q4: "რომელი აპლიკაცია ან ხელსაწყო სცადეთ და რა არ მოგეწონათ?",
+      q5: "რა შედეგი დაგეხმარებოდათ ყველაზე მეტად?",
+      freq: { weekly: "ყოველ კვირა", monthly: "ყოველ თვე", few_per_year: "წელიწადში რამდენჯერმე", rarely: "იშვიათად ან არასდროს" } as Record<string, string>,
+      placeholder: "თქვენი პასუხი",
+      consent: "ვეთანხმები, რომ ჩემი პასუხები, ჩემი Google სახელითა და ელფოსტით, შეინახება Google Sheets-ში და გამოყენებული იქნება ამ სასწავლო პროექტისთვის.",
+      submit: "პასუხების გაგზავნა",
+      sending: "იგზავნება…",
+      done: "შენახულია. გმადლობთ პასუხებისთვის.",
+      again: "ხელახლა პასუხი",
+    },
+    feedback: {
+      question: "გამოგადგათ ეს მარშრუტი?",
+      yes: "კი",
+      no: "არა",
+      comment: "რა უნდა იყოს უკეთესი? (არასავალდებულო)",
+      send: "გაგზავნა",
+      note: "ინახება თქვენი Google სახელითა და ელფოსტით, პროექტის გასაუმჯობესებლად.",
+      done: "გმადლობთ. თქვენი შეფასება შენახულია.",
+    },
+    saveErrors: {
+      no_consent: "პასუხების გასაგზავნად მონიშნეთ თანხმობის ველი.",
+      unauthorized: "თქვენი სესია ამოიწურა. გადატვირთეთ გვერდი და შედით თავიდან.",
+      empty: "უპასუხეთ ერთ კითხვას მაინც.",
+      not_configured: "შენახვა ამ სერვერზე ჯერ არ არის გამართული.",
+      save_failed: "ახლა შენახვა ვერ მოხერხდა. სცადეთ თავიდან.",
+      network: "სერვერთან დაკავშირება ვერ მოხერხდა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.",
+      bad_request: "ახლა შენახვა ვერ მოხერხდა. სცადეთ თავიდან.",
+    } as Record<string, string>,
+    callout: { text: "ელექტრომობილს მართავთ? უპასუხეთ 5 მოკლე კითხვას და დაგვეხმარეთ დამგეგმავის გაუმჯობესებაში.", link: "გამოკითხვაში მონაწილეობა" },
     hero: {
-      badge: "სიმულაცია · აშშ და კანადა",
-      title: "დაგეგმეთ ელექტრომობილის დატენვის გაჩერებები წინასწარ",
-      text: "აირჩიეთ საწყისი და საბოლოო წერტილი, მიუთითეთ ბატარეის დონე და სრული დატენვის მანძილი და ნახეთ, სად დაგჭირდებათ დატენვა, რამდენი ხანი შეიძლება გაგრძელდეს მგზავრობა და რამდენ დამტენს მიაღწევთ. შემდეგ დაუსვით ასისტენტს დამატებითი კითხვები.",
-      cta: "მარშრუტის დაგეგმვა",
-      stats: (s: { stations: number; fast: number; places: number }) => [
-        { value: nf(s.stations), label: "დამტენი სადგური მონაცემებში" },
-        { value: nf(s.fast), label: "საჯარო DC სწრაფი დამტენი გაჩერებისთვის" },
-        { value: nf(s.places), label: "ასარჩევი ადგილი" },
+      title: "დაგეგმეთ ელექტრომობილის დატენვის გაჩერებები აშშ-სა და კანადაში",
+      text: "სიმულაცია პირდაპირი ხაზით მანძილით და ამ დაშვებებით. რეალური მგზავრობა უფრო დიდხანს გრძელდება.",
+    },
+    chips: (a: Assumptions) => [
+      { icon: "speed" as IconName, value: `${a.averageSpeedKmh} კმ/სთ`, label: "საშუალო სიჩქარე" },
+      { icon: "clock" as IconName, value: `${a.chargeMinutesPerStop} წთ`, label: "ერთი დატენვის გაჩერება" },
+      { icon: "battery" as IconName, value: `${a.chargeToPercent}%`, label: "დატენვა ამ დონემდე" },
+      { icon: "shield" as IconName, value: `${a.reservePercent}%`, label: "ბატარეის რეზერვი" },
+      { icon: "corridor" as IconName, value: `${a.corridorKm} კმ`, label: "ძიების კორიდორი" },
+      { icon: "line" as IconName, value: "პირდაპირი ხაზი", label: "არა რეალური გზები" },
+    ],
+    how: {
+      title: "როგორ მუშაობს სიმულაცია",
+      steps: (a: Assumptions) => [
+        { icon: "pin" as IconName, text: "აირჩიეთ საწყისი და დანიშნულების ადგილი" },
+        { icon: "corridor" as IconName, text: `მოიძებნება DC სწრაფი დამტენები პირდაპირი ხაზიდან ${a.corridorKm} კმ-ის ფარგლებში` },
+        { icon: "car" as IconName, text: `მანქანა მიდის ყველაზე შორეულ მისაწვდომ დამტენამდე ${a.reservePercent}%-იანი რეზერვით` },
+        { icon: "bolt" as IconName, text: `იტენება ${a.chargeToPercent}%-მდე ${a.chargeMinutesPerStop} წთ-ში და ასე მეორდება ჩასვლამდე` },
       ],
     },
-    notice: (a: Assumptions) =>
-      `ეს არის სიმულაცია და არა რეალური საგზაო მარშრუტი. გამოიყენება პირდაპირი ხაზით მანძილი და დაშვებები: საშუალო სიჩქარე ${a.averageSpeedKmh} კმ/სთ, ერთი დატენვა ${a.chargeMinutesPerStop} წთ (${a.chargeToPercent}%-მდე), ბატარეის რეზერვი ${a.reservePercent}%, დამტენები ხაზიდან ${a.corridorKm} კმ-ის ფარგლებში. რეალური მგზავრობა უფრო გრძელი იქნება.`,
+    limitsShort: {
+      title: "რას ვერ გვეუბნება მონაცემები",
+      items: [
+        { icon: "speed" as IconName, text: "დატენვის სიმძლავრე (kW)" },
+        { icon: "road" as IconName, text: "რეალური გზები და საცობები" },
+        { icon: "signal" as IconName, text: "დამტენის ხელმისაწვდომობა ახლა" },
+        { icon: "tag" as IconName, text: "ფასები (მითითებულია ცოტაზე)" },
+        { icon: "plug" as IconName, text: "რომელ მანქანას შეუძლია სადგურის გამოყენება" },
+        { icon: "globe" as IconName, text: "საზღვრის გადაკვეთის წესები" },
+      ],
+      more: "სრული ინფორმაცია მონაცემებისა და სიმულაციის შესახებ",
+    },
+    back: "დაბრუნება დამგეგმავზე",
     planner: {
       title: "მარშრუტის დამგეგმავი",
       start: "საწყისი წერტილი",
@@ -196,6 +340,7 @@ export const dict = {
       network: "სერვერთან დაკავშირება ვერ მოხერხდა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.",
       errors: {
         bad_request: "მოთხოვნა არასწორია.",
+        unauthorized: "თქვენი სესია ამოიწურა. გადატვირთეთ გვერდი და შედით თავიდან.",
         empty: "გთხოვთ, ჩაწეროთ შეტყობინება.",
         too_long: "შეტყობინება ძალიან გრძელია (მაქს. 2000 სიმბოლო).",
         missing_key: "სერვერს არ აქვს Gemini API გასაღები.",
@@ -232,9 +377,20 @@ export const dict = {
       stuckLabel: "გაგრძელება შეუძლებელია",
       stuckText: (rem: number) => `დარჩა ${rem} კმ (პირდაპირი ხაზით), მისაწვდომ მანძილზე დამტენი არ არის.`,
       arriveWith: (p: number) => `ჩასვლა ${p}%-ით`,
-      stopLine: (km: number, a: number, d: number, min: number) => `სტარტიდან ${km} კმ · ${a}% → ${d}% · ${min} წთ დატენვა`,
+      fromStart: (km: number) => `სტარტიდან ${km} კმ`,
+      chargeFor: (min: number) => `${min} წთ დატენვა`,
+      startWith: (p: number) => `გასვლა ${p}%-ით`,
       ports: (n: number) => `${n} DC სწრაფი პორტი`,
+      km: "კმ",
+      example: "მაგალითი",
+      exampleHint: "დაგეგმეთ საკუთარი მარშრუტი ფორმით.",
       time: (min: number) => fmtTime("ka", min),
+      map: {
+        aria: "დაგეგმილი მარშრუტის რუკა",
+        route: "მარშრუტი პირდაპირი ხაზით",
+        stop: "დატენვის გაჩერება",
+        stuck: "მიუღწევადი მონაკვეთი",
+      },
       chart: {
         title: "ბატარეის დონე მგზავრობისას",
         subtitle: "ბატარეის სიმულირებული % გავლილი კმ-ის მიხედვით (პირდაპირი ხაზით). ვერტიკალური ნახტომები დატენვის გაჩერებებია.",
@@ -284,6 +440,8 @@ export const dict = {
       source: "მონაცემთა წყარო: აშშ-ის ენერგეტიკის დეპარტამენტი, ალტერნატიული საწვავის მონაცემთა ცენტრი (AFDC), Alternative Fuel Stations, საწვავის ტიპი: Electric, აშშ და კანადა, ყველა სტატუსი.",
       downloaded: "ჩამოტვირთულია 2026 წლის 27 ნოემბერს.",
       sim: "სიმულაცია განკუთვნილია მხოლოდ დაგეგმვისთვის და არა ნავიგაციისთვის.",
+      privacy: "კონფიდენციალურობის პოლიტიკა",
+      terms: "მომსახურების პირობები",
     },
   },
 };

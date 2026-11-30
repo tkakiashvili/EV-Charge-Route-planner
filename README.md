@@ -89,6 +89,24 @@ All values are in `ASSUMPTIONS` in [lib/simulate.ts](lib/simulate.ts) and shown 
 - **SDK:** `@google/genai`, using the Interactions API (`client.interactions.create`) as shown in the current function-calling docs.
 - **Conversation storage:** the Interactions API stores interactions on Google's side by default. This is what lets follow-up questions continue a conversation using only an interaction ID. I did not find how long they are kept, so check Google's current documentation before using this with personal data.
 
+### Survey and feedback (Google Sheets)
+
+- **Survey** (`/survey`): 5 questions for EV drivers, based on the course guide, in English and Georgian. Sending requires a consent checkbox. Name and email are not asked.
+- **Trip feedback**: after a user plans a trip, "Was this plan useful? Yes / No" with an optional comment. It is saved with the route, start battery %, reachability and number of stops.
+- **How it is saved:** browser → `POST /api/feedback` (validates the fields and the consent) → Google Apps Script web app → one row in the "Responses" tab of a Google Sheet. The shared secret is only on the server; the Apps Script checks it before writing. The script code is in [apps-script/Code.gs](apps-script/Code.gs).
+
+Setup:
+
+1. Create a Google Sheet, open **Extensions → Apps Script**, and paste [apps-script/Code.gs](apps-script/Code.gs).
+2. In **Project Settings → Script Properties**, add `SHARED_SECRET` with a long random value.
+3. **Deploy → New deployment → Web app**, "Execute as: Me", "Who has access: Anyone". Copy the `/exec` URL.
+4. Add to `.env.local` (and to Vercel's Environment Variables):
+   ```
+   SHEETS_WEBHOOK_URL=https://script.google.com/macros/s/.../exec
+   SHEETS_SECRET=the-same-value-as-SHARED_SECRET
+   ```
+5. After changing the script: **Deploy → Manage deployments → Edit → New version**, otherwise the old code keeps running.
+
 ---
 
 ## Run locally

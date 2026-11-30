@@ -42,6 +42,8 @@ export type Stop = {
   address: string;
   city: string;
   state: string;
+  lat: number;
+  lon: number;
   network: string;
   dcFastPorts: number;
   connectors: string[];
@@ -148,6 +150,8 @@ export function planRoute(input: RouteInput): RouteResult {
       address: best.s.address,
       city: best.s.city,
       state: best.s.state,
+      lat: best.s.lat,
+      lon: best.s.lon,
       network: best.s.network,
       dcFastPorts: best.s.dcFastPorts,
       connectors: best.s.connectors,

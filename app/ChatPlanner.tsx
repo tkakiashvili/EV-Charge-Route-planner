@@ -1,13 +1,29 @@
 "use client";
 
 import { useMemo, useRef, useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import type { RouteResult } from "@/lib/simulate";
 import type { Dict, Lang } from "./i18n";
 import BatteryChart from "./BatteryChart";
+import { Icon, type IconName } from "./icons";
+import TripFeedback from "./TripFeedback";
+
+// Leaflet needs the browser (window), so the map is not prerendered.
+const RouteMap = dynamic(() => import("./RouteMap"), { ssr: false, loading: () => <div className="map map-loading" /> });
 
 type Msg = { role: "user" | "assistant" | "error"; text: string };
 
-export default function ChatPlanner({ places, lang, t }: { places: string[]; lang: Lang; t: Dict }) {
+export default function ChatPlanner({
+  places,
+  lang,
+  t,
+  example,
+}: {
+  places: string[];
+  lang: Lang;
+  t: Dict;
+  example: RouteResult | null;
+}) {
   const placeSet = useMemo(() => new Set(places.map((p) => p.toLowerCase())), [places]);
   const [start, setStart] = useState("");
   const [destination, setDestination] = useState("");
@@ -17,7 +33,8 @@ export default function ChatPlanner({ places, lang, t }: { places: string[]; lan
   const [messages, setMessages] = useState<Msg[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [route, setRoute] = useState<RouteResult | null>(null);
+  const [route, setRoute] = useState<RouteResult | null>(example);
+  const [isExample, setIsExample] = useState(example !== null);
   const [interactionId, setInteractionId] = useState<string | undefined>();
   const messagesBox = useRef<HTMLDivElement>(null);
 
@@ -41,7 +58,10 @@ export default function ChatPlanner({ places, lang, t }: { places: string[]; lan
       } catch {
         data = {};
       }
-      if (data.route) setRoute(data.route);
+      if (data.route) {
+        setRoute(data.route);
+        setIsExample(false);
+      }
       if (data.interactionId) setInteractionId(data.interactionId);
       if (!res.ok || !data.reply) {
         const msg = (data.code && t.chat.errors[data.code]) || data.error || t.chat.generic(res.status);
@@ -81,43 +101,49 @@ export default function ChatPlanner({ places, lang, t }: { places: string[]; lan
   }
 
   return (
-    <div className="grid">
-      <div className="col">
-        <form className="card planner" onSubmit={onPlan} noValidate>
-          <h2>{t.planner.title}</h2>
-          <datalist id="places">
-            {places.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
+    <div className="workspace">
+      <form className="panel area-form planner" onSubmit={onPlan} noValidate>
+        <h2>{t.planner.title}</h2>
+        <datalist id="places">
+          {places.map((p) => (
+            <option key={p} value={p} />
+          ))}
+        </datalist>
+        <label>
+          <span className="label-row">
+            <Icon name="pin" size={16} /> {t.planner.start}
+          </span>
+          <input list="places" value={start} onChange={(e) => setStart(e.target.value)} placeholder={t.planner.placeholderStart} autoComplete="off" />
+        </label>
+        <label>
+          <span className="label-row">
+            <Icon name="flag" size={16} /> {t.planner.destination}
+          </span>
+          <input list="places" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t.planner.placeholderDest} autoComplete="off" />
+        </label>
+        <div className="row">
           <label>
-            {t.planner.start}
-            <input list="places" value={start} onChange={(e) => setStart(e.target.value)} placeholder={t.planner.placeholderStart} autoComplete="off" />
+            <span className="label-row">
+              <Icon name="battery" size={16} /> {t.planner.battery}
+            </span>
+            <input type="number" inputMode="decimal" min={1} max={100} value={battery} onChange={(e) => setBattery(e.target.value)} />
           </label>
           <label>
-            {t.planner.destination}
-            <input list="places" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t.planner.placeholderDest} autoComplete="off" />
+            <span className="label-row">
+              <Icon name="road" size={16} /> {t.planner.range}
+            </span>
+            <input type="number" inputMode="decimal" min={50} max={1500} value={range} onChange={(e) => setRange(e.target.value)} />
           </label>
-          <div className="row">
-            <label>
-              {t.planner.battery}
-              <input type="number" inputMode="decimal" min={1} max={100} value={battery} onChange={(e) => setBattery(e.target.value)} />
-            </label>
-            <label>
-              {t.planner.range}
-              <input type="number" inputMode="decimal" min={50} max={1500} value={range} onChange={(e) => setRange(e.target.value)} />
-            </label>
-          </div>
-          {formError && <p className="error" role="alert">{formError(t)}</p>}
-          <button type="submit" className="primary" disabled={loading}>
-            {loading ? t.planner.planning : t.planner.submit}
-          </button>
-        </form>
+        </div>
+        {formError && <p className="error" role="alert">{formError(t)}</p>}
+        <button type="submit" className="primary" disabled={loading}>
+          {loading ? t.planner.planning : t.planner.submit}
+        </button>
+      </form>
 
-        <Summary route={route} t={t} />
-      </div>
+      <Summary route={route} t={t} lang={lang} isExample={isExample} />
 
-      <section className="card chat" aria-label={t.chat.title}>
+      <section className="panel area-chat chat" aria-label={t.chat.title}>
         <h2>{t.chat.title}</h2>
         <p className="muted small">{t.chat.subtitle}</p>
         <div className="messages" aria-live="polite" ref={messagesBox}>
@@ -145,29 +171,48 @@ export default function ChatPlanner({ places, lang, t }: { places: string[]; lan
   );
 }
 
-function BatteryBar({ from, to }: { from: number; to: number }) {
+function Gauge({ from, to }: { from: number; to: number }) {
   const lo = Math.max(0, Math.min(from, to));
   const hi = Math.min(100, Math.max(from, to));
   return (
-    <div className="battery" aria-hidden="true">
-      <div className="battery-low" style={{ width: `${lo}%` }} />
-      <div className="battery-charge" style={{ width: `${hi - lo}%` }} />
+    <div className="gauge">
+      <span className="gauge-val low">{from}%</span>
+      <div className="battery" aria-hidden="true">
+        <div className="battery-low" style={{ width: `${lo}%` }} />
+        <div className="battery-charge" style={{ width: `${hi - lo}%` }} />
+      </div>
+      <span className="gauge-val">{to}%</span>
     </div>
   );
 }
 
-function Summary({ route, t }: { route: RouteResult | null; t: Dict }) {
+function Kpi({ icon, label, value, sub, tone }: { icon: IconName; label: string; value: string; sub?: string; tone?: "bad" }) {
+  return (
+    <div className={tone ? `kpi ${tone}` : "kpi"}>
+      <span className="kpi-icon">
+        <Icon name={icon} size={22} />
+      </span>
+      <div>
+        <span className="kpi-label">{label}</span>
+        <strong className="kpi-value">{value}</strong>
+        {sub && <small>{sub}</small>}
+      </div>
+    </div>
+  );
+}
+
+function Summary({ route, t, lang, isExample }: { route: RouteResult | null; t: Dict; lang: Lang; isExample: boolean }) {
   const s = t.summary;
   if (!route)
     return (
-      <section className="card summary">
+      <section className="panel area-result summary">
         <h2>{s.title}</h2>
         <p className="muted">{s.emptyHint}</p>
       </section>
     );
   if (!route.ok)
     return (
-      <section className="card summary">
+      <section className="panel area-result summary">
         <h2>{s.title}</h2>
         <p className="error">{route.error}</p>
       </section>
@@ -182,79 +227,132 @@ function Summary({ route, t }: { route: RouteResult | null; t: Dict }) {
       : s.msgStuck(route.stuckAfterKm ?? 0, route.remainingKmWhenStuck ?? 0);
 
   return (
-    <section className="card summary">
-      <div className="summary-head">
-        <h2>{s.title}</h2>
-        <span className={route.reachable ? "badge ok" : "badge bad"}>{route.reachable ? s.reachable : s.notReachable}</span>
+    <section className="panel area-result summary">
+      <div className="result-head">
+        <span className="eyebrow">
+          {s.title}
+          {isExample && <span className="tag">{s.example}</span>}
+        </span>
+        <div className="result-title">
+          <h2>
+            {route.start.id} <span className="arrow">→</span> {route.destination.id}
+          </h2>
+          <span className={route.reachable ? "status ok" : "status bad"}>
+            <Icon name={route.reachable ? "flag" : "stop"} size={16} />
+            {route.reachable ? s.reachable : s.notReachable}
+          </span>
+        </div>
+        <p className="muted small">
+          {message}
+          {isExample && ` ${s.exampleHint}`}
+        </p>
       </div>
-      <p className="route-title">
-        {route.start.id} → {route.destination.id}
-      </p>
-      <p className="muted small">{message}</p>
 
       <div className="kpis">
-        <div className="kpi">
-          <span>{route.reachable ? s.totalTime : s.timeBeforeStuck}</span>
-          <strong>{s.time(route.totalMinutes)}</strong>
-          <small>
-            {s.driving} {s.time(route.drivingMinutes)} · {s.charging} {s.time(route.chargingMinutes)}
-          </small>
-        </div>
-        <div className="kpi">
-          <span>{s.chargersReached}</span>
-          <strong>{route.chargersUsed}</strong>
-          <small>
-            {s.corridor}: {route.chargersInCorridor}
-          </small>
-        </div>
-        <div className="kpi">
-          <span>{route.reachable ? s.distance : s.distanceStuck}</span>
-          <strong>{route.plannedDistanceKm} km</strong>
-          <small>
-            {s.straight}: {route.directDistanceKm} km
-          </small>
-        </div>
-        {route.arrivalBatteryPercent !== null && (
-          <div className="kpi">
-            <span>{s.arrival}</span>
-            <strong>{route.arrivalBatteryPercent}%</strong>
-          </div>
-        )}
+        <Kpi
+          icon="clock"
+          label={route.reachable ? s.totalTime : s.timeBeforeStuck}
+          value={s.time(route.totalMinutes)}
+          sub={`${s.driving} ${s.time(route.drivingMinutes)} · ${s.charging} ${s.time(route.chargingMinutes)}`}
+        />
+        <Kpi
+          icon="road"
+          label={route.reachable ? s.distance : s.distanceStuck}
+          value={`${route.plannedDistanceKm} ${s.km}`}
+          sub={`${s.straight}: ${route.directDistanceKm} ${s.km}`}
+          tone={route.reachable ? undefined : "bad"}
+        />
+        <Kpi icon="bolt" label={s.chargersReached} value={String(route.chargersUsed)} sub={`${s.corridor}: ${route.chargersInCorridor}`} />
+        {route.arrivalBatteryPercent !== null && <Kpi icon="battery" label={s.arrival} value={`${route.arrivalBatteryPercent}%`} />}
       </div>
+
+      <RouteMap route={route} t={t} />
+      <ul className="map-legend">
+        <li>
+          <span className="lg-line" /> {s.map.route}
+        </li>
+        <li>
+          <span className="lg-stop">1</span> {s.map.stop}
+        </li>
+        {!route.reachable && (
+          <li>
+            <span className="lg-line bad" /> {s.map.stuck}
+          </li>
+        )}
+      </ul>
 
       <BatteryChart route={route} t={t} />
 
-      <ol className="timeline">
-        <li className="tl start">
-          <div className="tl-title">{s.startLabel}: {route.start.id}</div>
+      <ol className="stops">
+        <li className="stop start">
+          <span className="stop-mark">
+            <Icon name="pin" size={18} />
+          </span>
+          <div className="stop-body">
+            <div className="stop-name">{route.start.id}</div>
+            <div className="muted small">
+              {s.startLabel} · {s.startWith(route.startBatteryPercent)}
+            </div>
+          </div>
         </li>
         {route.stops.map((st) => (
-          <li key={st.stationId} className="tl stop">
-            <div className="tl-title">
-              {st.order}. {st.name}
-            </div>
-            <div className="tl-sub">
-              {st.address}, {st.city}, {st.state}
-            </div>
-            <BatteryBar from={st.arrivalBatteryPercent} to={st.departureBatteryPercent} />
-            <div className="tl-sub muted">{s.stopLine(st.kmFromStart, st.arrivalBatteryPercent, st.departureBatteryPercent, st.chargeMinutes)}</div>
-            <div className="tl-sub muted">
-              {s.ports(st.dcFastPorts)} · {st.network} · {st.connectors.join(", ")}
+          <li key={st.stationId} className="stop charge">
+            <span className="stop-mark">{st.order}</span>
+            <div className="stop-body">
+              <div className="stop-name">{st.name}</div>
+              <div className="muted small">
+                {st.address}, {st.city}, {st.state}
+              </div>
+              <Gauge from={st.arrivalBatteryPercent} to={st.departureBatteryPercent} />
+              <ul className="stop-tags">
+                <li>
+                  <Icon name="road" size={15} /> {s.fromStart(st.kmFromStart)}
+                </li>
+                <li>
+                  <Icon name="clock" size={15} /> {s.chargeFor(st.chargeMinutes)}
+                </li>
+                <li>
+                  <Icon name="plug" size={15} /> {s.ports(st.dcFastPorts)} · {st.connectors.join(", ")}
+                </li>
+                <li>
+                  <Icon name="bolt" size={15} /> {st.network}
+                </li>
+              </ul>
             </div>
           </li>
         ))}
         {route.reachable ? (
-          <li className="tl end">
-            <div className="tl-title">{s.destLabel}: {route.destination.id}</div>
-            {route.arrivalBatteryPercent !== null && <div className="tl-sub muted">{s.arriveWith(route.arrivalBatteryPercent)}</div>}
+          <li className="stop end">
+            <span className="stop-mark">
+              <Icon name="flag" size={18} />
+            </span>
+            <div className="stop-body">
+              <div className="stop-name">{route.destination.id}</div>
+              <div className="muted small">
+                {s.destLabel}
+                {route.arrivalBatteryPercent !== null && ` · ${s.arriveWith(route.arrivalBatteryPercent)}`}
+              </div>
+            </div>
           </li>
         ) : (
-          <li className="tl stuck">
-            <div className="tl-title">{s.stuckLabel}</div>
-            <div className="tl-sub">{s.stuckText(route.remainingKmWhenStuck ?? 0)}</div>
+          <li className="stop stuck">
+            <span className="stop-mark">!</span>
+            <div className="stop-body">
+              <div className="stop-name">{s.stuckLabel}</div>
+              <div className="small">{s.stuckText(route.remainingKmWhenStuck ?? 0)}</div>
+            </div>
           </li>
         )}
       </ol>
+
+      {!isExample && (
+        <TripFeedback
+          key={`${route.start.id}|${route.destination.id}|${route.startBatteryPercent}|${route.plannedDistanceKm}`}
+          route={route}
+          t={t}
+          lang={lang}
+        />
+      )}
     </section>
   );
 }

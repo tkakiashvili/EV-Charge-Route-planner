@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Sans_Georgian } from "next/font/google";
+import { IBM_Plex_Sans, Noto_Sans_Georgian } from "next/font/google";
+import AuthProvider from "./AuthProvider";
+import { LangProvider } from "./LangContext";
+import { SiteFooter, SiteHeader } from "./SiteChrome";
 import "./globals.css";
 
 const notoGeorgian = Noto_Sans_Georgian({
@@ -7,13 +10,8 @@ const notoGeorgian = Noto_Sans_Georgian({
   subsets: ["georgian"],
 });
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plexSans = IBM_Plex_Sans({
+  variable: "--font-sans",
   subsets: ["latin"],
 });
 
@@ -24,8 +22,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${notoGeorgian.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={`${plexSans.variable} ${notoGeorgian.variable}`}>
+      <body>
+        <AuthProvider>
+          <LangProvider>
+            <SiteHeader />
+            {children}
+            <SiteFooter />
+          </LangProvider>
+        </AuthProvider>
+      </body>
     </html>
   );
 }

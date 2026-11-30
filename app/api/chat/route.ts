@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { auth } from "@/auth";
 import { TOOL_DECLARATIONS, runTool } from "@/lib/tools";
 import type { RouteResult } from "@/lib/simulate";
 
@@ -20,6 +21,8 @@ Rules:
 type Step = { type: string; id?: string; name?: string; arguments?: Record<string, unknown> };
 
 export async function POST(request: Request) {
+  if (!(await auth())?.user) return Response.json({ error: "Please sign in.", code: "unauthorized" }, { status: 401 });
+
   let body: { message?: unknown; previousInteractionId?: unknown; language?: unknown };
   try {
     body = await request.json();
