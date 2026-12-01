@@ -46,7 +46,7 @@ export const legal: Record<Lang, { privacy: LegalDoc; terms: LegalDoc }> = {
           h: "How we use it",
           items: [
             ["Sign-in: to let you use the site (the whole site requires sign-in) and to show your name and picture in the header."],
-            ["Survey and feedback: for the research part of this student project, to understand how EV drivers plan charging and to improve the planner. In the project's presentation, results appear only as summaries, without names or email addresses."],
+            ["Survey and feedback: for the research part of this student project, to understand how EV drivers plan charging and to improve the planner. On this website and in the project's presentation, results appear only as counts and summaries, without names or email addresses."],
             ["Assistant messages: only to answer your question."],
           ],
         },
@@ -219,7 +219,7 @@ export const legal: Record<Lang, { privacy: LegalDoc; terms: LegalDoc }> = {
           h: "რისთვის ვიყენებთ",
           items: [
             ["შესვლა: საიტით სარგებლობისთვის (მთელი საიტი შესვლას მოითხოვს) და სათაურში თქვენი სახელისა და სურათის საჩვენებლად."],
-            ["გამოკითხვა და შეფასება: ამ სასწავლო პროექტის კვლევისთვის, რათა გავიგოთ, როგორ გეგმავენ ელექტრომობილის მძღოლები დატენვას, და გავაუმჯობესოთ დამგეგმავი. პროექტის პრეზენტაციაში შედეგები მხოლოდ შეჯამების სახით გამოჩნდება, სახელებისა და ელფოსტების გარეშე."],
+            ["გამოკითხვა და შეფასება: ამ სასწავლო პროექტის კვლევისთვის, რათა გავიგოთ, როგორ გეგმავენ ელექტრომობილის მძღოლები დატენვას, და გავაუმჯობესოთ დამგეგმავი. ამ საიტზე და პროექტის პრეზენტაციაში შედეგები მხოლოდ რაოდენობებისა და შეჯამების სახით გამოჩნდება, სახელებისა და ელფოსტების გარეშე."],
             ["ასისტენტის შეტყობინებები: მხოლოდ თქვენს კითხვაზე პასუხის გასაცემად."],
           ],
         },

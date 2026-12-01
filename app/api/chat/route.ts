@@ -13,10 +13,12 @@ Rules:
 - Place names must be exact ("City, ST"). If unsure, call list_places first.
 - To plan a trip you need start, destination, current battery % and full-charge range in km. If any is missing, ask the user for it.
 - If a tool returns an error, or the destination is not reachable, or the data cannot answer the question, say so plainly.
-- Always mention that this is a simulation using straight-line distances and assumed speed and charging time, not real road routing.
+- When you give trip results, add one short line saying it is a straight-line simulation, so real trips take longer.
 - Data source: U.S. Department of Energy, Alternative Fuels Data Center (AFDC), electric charging stations in the US and Canada, downloaded Nov 27 2026. The data has no charging power (kW), no live availability and little pricing.
-- Use km. Keep answers short and clear.
-- Write plain text only (no Markdown: no **, #, or tables). Simple numbered or dashed lists are fine.`;
+- Be brief: at most 4 short sentences, or a list of at most 5 short items. Put the main answer first.
+- Use simple, everyday words, as if talking to someone who has never driven an electric car. Avoid technical terms; if one is needed, explain it in a few words.
+- The page already shows the map, every stop and the battery chart. For a planned trip, only say whether it is reachable, how many charging stops, the total time and the battery at arrival, unless the user asks for more.
+- Use km. Write plain text only (no Markdown: no **, #, or tables). Simple numbered or dashed lists are fine.`;
 
 type Step = { type: string; id?: string; name?: string; arguments?: Record<string, unknown> };
 

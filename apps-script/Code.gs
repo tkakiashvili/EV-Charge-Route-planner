@@ -38,6 +38,33 @@
     }
   }
 
+  // Returns the saved rows for the website's survey results, WITHOUT the name and email columns.
+  // Called by the website's server with ?secret=... (the same SHARED_SECRET).
+  const PRIVATE_COLUMNS = ['name', 'email'];
+
+  function doGet(e) {
+    try {
+      const secret = PropertiesService.getScriptProperties().getProperty('SHARED_SECRET');
+      if (!secret || !e || !e.parameter || e.parameter.secret !== secret) return reply({ ok: false, error: 'unauthorized' });
+
+      const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+      if (!sheet || sheet.getLastRow() < 2) return reply({ ok: true, rows: [] });
+
+      const values = sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues();
+      const headers = values[0];
+      const rows = values.slice(1).map((r) => {
+        const row = {};
+        headers.forEach((h, i) => {
+          if (PRIVATE_COLUMNS.indexOf(h) === -1) row[h] = r[i] instanceof Date ? r[i].toISOString() : r[i];
+        });
+        return row;
+      });
+      return reply({ ok: true, rows: rows });
+    } catch (err) {
+      return reply({ ok: false, error: 'server_error' });
+    }
+  }
+
   // Turns a value into safe text for one cell.
   function clean(v) {
     if (v === undefined || v === null) return '';

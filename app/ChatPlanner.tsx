@@ -30,6 +30,8 @@ export default function ChatPlanner({
   const [messages, setMessages] = useState<Msg[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [loading, setLoading] = useState(false);
+  // True while a trip from the planner form is being planned (not for ordinary chat questions).
+  const [planning, setPlanning] = useState(false);
   const [route, setRoute] = useState<RouteResult | null>(example);
   const [isExample, setIsExample] = useState(example !== null);
   const [interactionId, setInteractionId] = useState<string | undefined>();
@@ -40,9 +42,10 @@ export default function ChatPlanner({
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, loading]);
 
-  async function send(text: string) {
+  async function send(text: string, fromPlanner = false) {
     setMessages((m) => [...m, { role: "user", text }]);
     setLoading(true);
+    setPlanning(fromPlanner);
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -70,6 +73,7 @@ export default function ChatPlanner({
       setMessages((m) => [...m, { role: "error", text: t.chat.network }]);
     } finally {
       setLoading(false);
+      setPlanning(false);
     }
   }
 
@@ -86,7 +90,7 @@ export default function ChatPlanner({
     if (battery.trim() === "" || !Number.isFinite(b) || b <= 0 || b > 100) return setFormError(() => (x: Dict) => x.planner.errBattery);
     if (range.trim() === "" || !Number.isFinite(r) || r < 50 || r > 1500) return setFormError(() => (x: Dict) => x.planner.errRange);
     setFormError(null);
-    send(t.planner.message(s, d, b, r));
+    send(t.planner.message(s, d, b, r), true);
   }
 
   function onChat(e: React.FormEvent) {
@@ -143,14 +147,17 @@ export default function ChatPlanner({
             </button>
           </form>
 
-          <TripSide route={route} t={t} isExample={isExample} />
+          <div className={planning ? "a-stops is-planning" : "a-stops"} aria-busy={planning}>
+            <TripSide route={route} t={t} isExample={isExample} />
+          </div>
         </div>
 
-        <div className="appwin-main">
+        <div className={planning ? "appwin-main is-planning" : "appwin-main"} aria-busy={planning}>
           {ok ? (
             <>
               <div className="map-wrap a-map">
                 <RouteMapLazy route={ok} t={t} />
+                {planning && <PlanningOverlay t={t} />}
                 <div className="map-chips">
                   {isExample && <span className="chip chip-tag">{s.example}</span>}
                   <span className={ok.reachable ? "chip chip-status ok" : "chip chip-status bad"}>
@@ -185,8 +192,14 @@ export default function ChatPlanner({
             </>
           ) : (
             <div className="map-empty a-map">
-              <Icon name="pin" size={28} />
-              <p className="muted">{s.emptyHint}</p>
+              {planning ? (
+                <PlanningOverlay t={t} />
+              ) : (
+                <>
+                  <Icon name="pin" size={28} />
+                  <p className="muted">{s.emptyHint}</p>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -222,6 +235,17 @@ export default function ChatPlanner({
         </div>
       </section>
     </>
+  );
+}
+
+/** Covers the map while a trip is being planned. */
+function PlanningOverlay({ t }: { t: Dict }) {
+  return (
+    <div className="planning-overlay" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <strong>{t.planningOverlay.title}</strong>
+      <span>{t.planningOverlay.text}</span>
+    </div>
   );
 }
 
@@ -285,14 +309,14 @@ function TripSide({ route, t, isExample }: { route: RouteResult | null; t: Dict;
   const s = t.summary;
   if (!route)
     return (
-      <div className="trip-side a-stops">
+      <div className="trip-side">
         <span className="eyebrow">{s.title}</span>
         <p className="muted">{s.emptyHint}</p>
       </div>
     );
   if (!route.ok)
     return (
-      <div className="trip-side a-stops">
+      <div className="trip-side">
         <span className="eyebrow">{s.title}</span>
         <p className="error">{route.error}</p>
       </div>
@@ -307,7 +331,7 @@ function TripSide({ route, t, isExample }: { route: RouteResult | null; t: Dict;
       : s.msgStuck(route.stuckAfterKm ?? 0, route.remainingKmWhenStuck ?? 0);
 
   return (
-    <div className="trip-side a-stops">
+    <div className="trip-side">
       <span className="eyebrow">
         {s.title}
         {isExample && <span className="tag">{s.example}</span>}

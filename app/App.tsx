@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 import type { Assumptions, Stats } from "./i18n";
 import { useLang } from "./LangContext";
 import RouteMapLazy from "./RouteMapLazy";
+import SurveyResults from "./SurveyResults";
 
 type OkRoute = Extract<RouteResult, { ok: true }>;
 export type Example = { route: OkRoute; range: number };
@@ -145,6 +146,9 @@ export default function App({ places, stats, assumptions, examples }: Props) {
           </div>
         </section>
       )}
+
+      {/* Live survey results from the Google Sheet */}
+      <SurveyResults t={t} lang={lang} />
 
       {/* What the data cannot tell */}
       <section className="wrap limits" aria-labelledby="limits-title">
