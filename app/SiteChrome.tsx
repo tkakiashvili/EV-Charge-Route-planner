@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useLang } from "./LangContext";
+import ThemeToggle from "./ThemeToggle";
 
 function Logo() {
   return (
@@ -38,17 +39,20 @@ export function SiteHeader() {
               <Link href="/about" className={path === "/about" ? "current" : ""}>
                 {t.nav.about}
               </Link>
-              <div className="user">
-                {session.user?.image && (
-                  <img src={session.user.image} alt="" width={28} height={28} referrerPolicy="no-referrer" />
-                )}
-                <span className="user-name">{session.user?.name || session.user?.email}</span>
-                <button type="button" className="signout" onClick={() => signOut({ redirectTo: "/signin" })}>
-                  {t.auth.signOut}
-                </button>
-              </div>
             </>
           )}
+        </nav>
+        <div className="header-right">
+          {signedIn && (
+            <div className="user">
+              {session.user?.image && <img src={session.user.image} alt="" width={28} height={28} referrerPolicy="no-referrer" />}
+              <span className="user-name">{session.user?.name || session.user?.email}</span>
+              <button type="button" className="signout" onClick={() => signOut({ redirectTo: "/signin" })}>
+                {t.auth.signOut}
+              </button>
+            </div>
+          )}
+          <ThemeToggle />
           <div className="lang-toggle" role="group" aria-label="Language">
             <button type="button" className={lang === "en" ? "active" : ""} aria-pressed={lang === "en"} onClick={() => setLang("en")}>
               EN
@@ -57,7 +61,7 @@ export function SiteHeader() {
               ქა
             </button>
           </div>
-        </nav>
+        </div>
       </div>
     </header>
   );

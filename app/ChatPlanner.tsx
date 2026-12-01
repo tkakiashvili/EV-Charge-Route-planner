@@ -1,15 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState, useEffect } from "react";
-import dynamic from "next/dynamic";
 import type { RouteResult } from "@/lib/simulate";
 import type { Dict, Lang } from "./i18n";
 import BatteryChart from "./BatteryChart";
 import { Icon, type IconName } from "./icons";
+import RouteMapLazy from "./RouteMapLazy";
 import TripFeedback from "./TripFeedback";
-
-// Leaflet needs the browser (window), so the map is not prerendered.
-const RouteMap = dynamic(() => import("./RouteMap"), { ssr: false, loading: () => <div className="map map-loading" /> });
 
 type Msg = { role: "user" | "assistant" | "error"; text: string };
 
@@ -100,74 +97,131 @@ export default function ChatPlanner({
     send(text);
   }
 
+  const ok = route && route.ok ? route : null;
+  const s = t.summary;
+
   return (
-    <div className="workspace">
-      <form className="panel area-form planner" onSubmit={onPlan} noValidate>
-        <h2>{t.planner.title}</h2>
-        <datalist id="places">
-          {places.map((p) => (
-            <option key={p} value={p} />
-          ))}
-        </datalist>
-        <label>
-          <span className="label-row">
-            <Icon name="pin" size={16} /> {t.planner.start}
-          </span>
-          <input list="places" value={start} onChange={(e) => setStart(e.target.value)} placeholder={t.planner.placeholderStart} autoComplete="off" />
-        </label>
-        <label>
-          <span className="label-row">
-            <Icon name="flag" size={16} /> {t.planner.destination}
-          </span>
-          <input list="places" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t.planner.placeholderDest} autoComplete="off" />
-        </label>
-        <div className="row">
-          <label>
-            <span className="label-row">
-              <Icon name="battery" size={16} /> {t.planner.battery}
-            </span>
-            <input type="number" inputMode="decimal" min={1} max={100} value={battery} onChange={(e) => setBattery(e.target.value)} />
-          </label>
-          <label>
-            <span className="label-row">
-              <Icon name="road" size={16} /> {t.planner.range}
-            </span>
-            <input type="number" inputMode="decimal" min={50} max={1500} value={range} onChange={(e) => setRange(e.target.value)} />
-          </label>
+    <>
+      <section className="appwin" id="planner" aria-label={t.planner.title}>
+        <div className="appwin-side">
+          <form className="planner a-form" onSubmit={onPlan} noValidate>
+            <h2>{t.planner.title}</h2>
+            <datalist id="places">
+              {places.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+            <label>
+              <span className="label-row">
+                <Icon name="pin" size={16} /> {t.planner.start}
+              </span>
+              <input list="places" value={start} onChange={(e) => setStart(e.target.value)} placeholder={t.planner.placeholderStart} autoComplete="off" />
+            </label>
+            <label>
+              <span className="label-row">
+                <Icon name="flag" size={16} /> {t.planner.destination}
+              </span>
+              <input list="places" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t.planner.placeholderDest} autoComplete="off" />
+            </label>
+            <div className="row">
+              <label>
+                <span className="label-row">
+                  <Icon name="battery" size={16} /> {t.planner.battery}
+                </span>
+                <input type="number" inputMode="decimal" min={1} max={100} value={battery} onChange={(e) => setBattery(e.target.value)} />
+              </label>
+              <label>
+                <span className="label-row">
+                  <Icon name="road" size={16} /> {t.planner.range}
+                </span>
+                <input type="number" inputMode="decimal" min={50} max={1500} value={range} onChange={(e) => setRange(e.target.value)} />
+              </label>
+            </div>
+            {formError && <p className="error" role="alert">{formError(t)}</p>}
+            <button type="submit" className="primary" disabled={loading}>
+              {loading ? t.planner.planning : t.planner.submit}
+            </button>
+          </form>
+
+          <TripSide route={route} t={t} isExample={isExample} />
         </div>
-        {formError && <p className="error" role="alert">{formError(t)}</p>}
-        <button type="submit" className="primary" disabled={loading}>
-          {loading ? t.planner.planning : t.planner.submit}
-        </button>
-      </form>
 
-      <Summary route={route} t={t} lang={lang} isExample={isExample} />
-
-      <section className="panel area-chat chat" aria-label={t.chat.title}>
-        <h2>{t.chat.title}</h2>
-        <p className="muted small">{t.chat.subtitle}</p>
-        <div className="messages" aria-live="polite" ref={messagesBox}>
-          {messages.length === 0 && <p className="muted">{t.chat.empty}</p>}
-          {messages.map((m, i) => (
-            <div key={i} className={`msg ${m.role}`}>{m.text}</div>
-          ))}
-          {loading && (
-            <div className="msg assistant typing">
-              <span className="dot" />
-              <span className="dot" />
-              <span className="dot" />
-              <span className="sr-only">{t.chat.thinking}</span>
+        <div className="appwin-main">
+          {ok ? (
+            <>
+              <div className="map-wrap a-map">
+                <RouteMapLazy route={ok} t={t} />
+                <div className="map-chips">
+                  {isExample && <span className="chip chip-tag">{s.example}</span>}
+                  <span className={ok.reachable ? "chip chip-status ok" : "chip chip-status bad"}>
+                    <span className="chip-dot" />
+                    {ok.reachable ? s.reachable : s.notReachable}
+                  </span>
+                  <span className="chip">{s.chip(ok.plannedDistanceKm, s.time(ok.totalMinutes))}</span>
+                </div>
+                <ul className="map-legend">
+                  <li>
+                    <span className="lg-line" /> {s.map.route}
+                  </li>
+                  <li>
+                    <span className="lg-stop">1</span> {s.map.stop}
+                  </li>
+                  {!ok.reachable && (
+                    <li>
+                      <span className="lg-line bad" /> {s.map.stuck}
+                    </li>
+                  )}
+                </ul>
+              </div>
+              <Kpis route={ok} t={t} />
+              <div className="a-chart">
+                <BatteryChart route={ok} t={t} />
+              </div>
+              {!isExample && (
+                <div className="a-feedback">
+                  <TripFeedback key={`${ok.start.id}|${ok.destination.id}|${ok.startBatteryPercent}|${ok.plannedDistanceKm}`} route={ok} t={t} lang={lang} />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="map-empty a-map">
+              <Icon name="pin" size={28} />
+              <p className="muted">{s.emptyHint}</p>
             </div>
           )}
         </div>
-        <form className="chat-form" onSubmit={onChat}>
-          <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={t.chat.placeholder} maxLength={2000} disabled={loading} />
-          <button type="submit" className="primary" disabled={loading || !chatInput.trim()}>
-            {t.chat.send}
-          </button>
-        </form>
       </section>
-    </div>
+
+      <section className="assistant" aria-labelledby="assistant-title">
+        <div className="assistant-intro">
+          <span className="eyebrow-label">{t.chat.title}</span>
+          <h2 id="assistant-title">{t.assistantSection.title}</h2>
+          <p>{t.assistantSection.text}</p>
+        </div>
+        <div className="panel chat" aria-label={t.chat.title}>
+          <div className="messages" aria-live="polite" ref={messagesBox}>
+            {messages.length === 0 && <p className="muted">{t.chat.empty}</p>}
+            {messages.map((m, i) => (
+              <div key={i} className={`msg ${m.role}`}>{m.text}</div>
+            ))}
+            {loading && (
+              <div className="msg assistant typing">
+                <span className="dot" />
+                <span className="dot" />
+                <span className="dot" />
+                <span className="sr-only">{t.chat.thinking}</span>
+              </div>
+            )}
+          </div>
+          <form className="chat-form" onSubmit={onChat}>
+            <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={t.chat.placeholder} maxLength={2000} disabled={loading} />
+            <button type="submit" className="primary" disabled={loading || !chatInput.trim()}>
+              {t.chat.send}
+            </button>
+          </form>
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -190,7 +244,7 @@ function Kpi({ icon, label, value, sub, tone }: { icon: IconName; label: string;
   return (
     <div className={tone ? `kpi ${tone}` : "kpi"}>
       <span className="kpi-icon">
-        <Icon name={icon} size={22} />
+        <Icon name={icon} size={20} />
       </span>
       <div>
         <span className="kpi-label">{label}</span>
@@ -201,21 +255,47 @@ function Kpi({ icon, label, value, sub, tone }: { icon: IconName; label: string;
   );
 }
 
-function Summary({ route, t, lang, isExample }: { route: RouteResult | null; t: Dict; lang: Lang; isExample: boolean }) {
+type OkRoute = Extract<RouteResult, { ok: true }>;
+
+function Kpis({ route, t }: { route: OkRoute; t: Dict }) {
+  const s = t.summary;
+  return (
+    <div className="kpis a-kpis">
+      <Kpi
+        icon="clock"
+        label={route.reachable ? s.totalTime : s.timeBeforeStuck}
+        value={s.time(route.totalMinutes)}
+        sub={`${s.driving} ${s.time(route.drivingMinutes)} · ${s.charging} ${s.time(route.chargingMinutes)}`}
+      />
+      <Kpi
+        icon="road"
+        label={route.reachable ? s.distance : s.distanceStuck}
+        value={`${route.plannedDistanceKm} ${s.km}`}
+        sub={`${s.straight}: ${route.directDistanceKm} ${s.km}`}
+        tone={route.reachable ? undefined : "bad"}
+      />
+      <Kpi icon="bolt" label={s.chargersReached} value={String(route.chargersUsed)} sub={`${s.corridor}: ${route.chargersInCorridor}`} />
+      {route.arrivalBatteryPercent !== null && <Kpi icon="battery" label={s.arrival} value={`${route.arrivalBatteryPercent}%`} />}
+    </div>
+  );
+}
+
+/** Left column of the planner: the trip title, the summary sentence and the list of stops. */
+function TripSide({ route, t, isExample }: { route: RouteResult | null; t: Dict; isExample: boolean }) {
   const s = t.summary;
   if (!route)
     return (
-      <section className="panel area-result summary">
-        <h2>{s.title}</h2>
+      <div className="trip-side a-stops">
+        <span className="eyebrow">{s.title}</span>
         <p className="muted">{s.emptyHint}</p>
-      </section>
+      </div>
     );
   if (!route.ok)
     return (
-      <section className="panel area-result summary">
-        <h2>{s.title}</h2>
+      <div className="trip-side a-stops">
+        <span className="eyebrow">{s.title}</span>
         <p className="error">{route.error}</p>
-      </section>
+      </div>
     );
 
   const message = route.reachable
@@ -227,61 +307,18 @@ function Summary({ route, t, lang, isExample }: { route: RouteResult | null; t: 
       : s.msgStuck(route.stuckAfterKm ?? 0, route.remainingKmWhenStuck ?? 0);
 
   return (
-    <section className="panel area-result summary">
-      <div className="result-head">
-        <span className="eyebrow">
-          {s.title}
-          {isExample && <span className="tag">{s.example}</span>}
-        </span>
-        <div className="result-title">
-          <h2>
-            {route.start.id} <span className="arrow">→</span> {route.destination.id}
-          </h2>
-          <span className={route.reachable ? "status ok" : "status bad"}>
-            <Icon name={route.reachable ? "flag" : "stop"} size={16} />
-            {route.reachable ? s.reachable : s.notReachable}
-          </span>
-        </div>
-        <p className="muted small">
-          {message}
-          {isExample && ` ${s.exampleHint}`}
-        </p>
-      </div>
-
-      <div className="kpis">
-        <Kpi
-          icon="clock"
-          label={route.reachable ? s.totalTime : s.timeBeforeStuck}
-          value={s.time(route.totalMinutes)}
-          sub={`${s.driving} ${s.time(route.drivingMinutes)} · ${s.charging} ${s.time(route.chargingMinutes)}`}
-        />
-        <Kpi
-          icon="road"
-          label={route.reachable ? s.distance : s.distanceStuck}
-          value={`${route.plannedDistanceKm} ${s.km}`}
-          sub={`${s.straight}: ${route.directDistanceKm} ${s.km}`}
-          tone={route.reachable ? undefined : "bad"}
-        />
-        <Kpi icon="bolt" label={s.chargersReached} value={String(route.chargersUsed)} sub={`${s.corridor}: ${route.chargersInCorridor}`} />
-        {route.arrivalBatteryPercent !== null && <Kpi icon="battery" label={s.arrival} value={`${route.arrivalBatteryPercent}%`} />}
-      </div>
-
-      <RouteMap route={route} t={t} />
-      <ul className="map-legend">
-        <li>
-          <span className="lg-line" /> {s.map.route}
-        </li>
-        <li>
-          <span className="lg-stop">1</span> {s.map.stop}
-        </li>
-        {!route.reachable && (
-          <li>
-            <span className="lg-line bad" /> {s.map.stuck}
-          </li>
-        )}
-      </ul>
-
-      <BatteryChart route={route} t={t} />
+    <div className="trip-side a-stops">
+      <span className="eyebrow">
+        {s.title}
+        {isExample && <span className="tag">{s.example}</span>}
+      </span>
+      <h2 className="route-title">
+        {route.start.id} <span className="arrow">→</span> {route.destination.id}
+      </h2>
+      <p className="muted small">
+        {message}
+        {isExample && ` ${s.exampleHint}`}
+      </p>
 
       <ol className="stops">
         <li className="stop start">
@@ -344,15 +381,6 @@ function Summary({ route, t, lang, isExample }: { route: RouteResult | null; t: 
           </li>
         )}
       </ol>
-
-      {!isExample && (
-        <TripFeedback
-          key={`${route.start.id}|${route.destination.id}|${route.startBatteryPercent}|${route.plannedDistanceKm}`}
-          route={route}
-          t={t}
-          lang={lang}
-        />
-      )}
-    </section>
+    </div>
   );
 }

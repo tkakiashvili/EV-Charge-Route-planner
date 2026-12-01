@@ -9,6 +9,22 @@ const fmtTime = (lang: Lang, min: number) => {
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
 };
 
+/** Numbers in the local style: 107,179 in English, 107 179 in Georgian. */
+const num = (lang: Lang, n: number) => n.toLocaleString(lang === "ka" ? "ka-GE" : "en-US");
+
+export type Stats = { stations: number; fast: number; places: number };
+
+export type ExampleLine = {
+  from: string;
+  to: string;
+  battery: number;
+  range: number;
+  stops: number;
+  km: number;
+  time: string;
+  arrival: number;
+};
+
 export type Assumptions = {
   corridorKm: number;
   reservePercent: number;
@@ -21,6 +37,7 @@ export const dict = {
   en: {
     langName: "English",
     nav: { planner: "Planner", survey: "Survey", about: "About the data" },
+    theme: { toDark: "Switch to dark mode", toLight: "Switch to light mode" },
     auth: {
       title: "Sign in to EV Charge Route",
       text: "Plan charging stops for EV trips in the US and Canada, ask the assistant about chargers, and help us with a short survey.",
@@ -66,25 +83,58 @@ export const dict = {
     } as Record<string, string>,
     callout: { text: "Do you drive an EV? Answer 5 short questions and help improve this planner.", link: "Take the survey" },
     hero: {
-      title: "Plan EV charging stops for a trip in the US or Canada",
-      text: "A simulation with straight-line distances and these assumptions. Real trips take longer.",
+      title1: "Plan your EV charging stops",
+      title2: "before you leave.",
+      text: "Pick two places in the US or Canada, enter your battery level and range, and see on the map where you would charge and whether you can make it.",
+      cta: "Plan a trip",
+      note: (s: Stats) => `Free student project · ${num("en", s.stations)} charging stations in the data`,
     },
-    chips: (a: Assumptions) => [
-      { icon: "speed" as IconName, value: `${a.averageSpeedKmh} km/h`, label: "average speed" },
-      { icon: "clock" as IconName, value: `${a.chargeMinutesPerStop} min`, label: "per charging stop" },
-      { icon: "battery" as IconName, value: `${a.chargeToPercent}%`, label: "charge up to" },
-      { icon: "shield" as IconName, value: `${a.reservePercent}%`, label: "battery reserve" },
-      { icon: "corridor" as IconName, value: `${a.corridorKm} km`, label: "search corridor" },
-      { icon: "line" as IconName, value: "Straight line", label: "not real roads" },
-    ],
     how: {
-      title: "How the simulation works",
+      title: "How a charging plan is made",
+      subtitle: "From two places on the list to a charging plan on the map, in four steps.",
       steps: (a: Assumptions) => [
-        { icon: "pin" as IconName, text: "Choose a start and a destination" },
-        { icon: "corridor" as IconName, text: `Find DC fast chargers within ${a.corridorKm} km of the straight line` },
-        { icon: "car" as IconName, text: `Drive to the farthest one in range, keeping a ${a.reservePercent}% reserve` },
-        { icon: "bolt" as IconName, text: `Charge to ${a.chargeToPercent}% in ${a.chargeMinutesPerStop} min, repeat until you arrive` },
+        { title: "Choose two places", text: "Pick a start and a destination from the list, then enter your battery level and range." },
+        { title: "Find chargers on the way", text: `Public DC fast chargers within ${a.corridorKm} km of the straight line are possible stops.` },
+        { title: "Drive to the farthest one", text: `The car goes to the farthest charger it can reach while keeping a ${a.reservePercent}% reserve.` },
+        { title: "Charge and repeat", text: `It charges to ${a.chargeToPercent}% in ${a.chargeMinutesPerStop} min and repeats until the destination is in range.` },
       ],
+      example: (e: ExampleLine) =>
+        `Example from the data: ${e.from} → ${e.to} at ${e.battery}% battery and ${e.range} km range needs ${e.stops} charging stop${e.stops === 1 ? "" : "s"}, covers ${e.km} km in about ${e.time} and arrives with ${e.arrival}%.`,
+    },
+    facts: (s: Stats) => [
+      { icon: "plug" as IconName, text: `${num("en", s.stations)} charging stations from AFDC` },
+      { icon: "bolt" as IconName, text: `${num("en", s.fast)} public DC fast chargers usable as stops` },
+      { icon: "line" as IconName, text: "Straight-line simulation with every assumption shown" },
+      { icon: "globe" as IconName, text: "In English and Georgian" },
+    ],
+    assistantSection: {
+      title: "Ask the assistant",
+      text: "Ask follow-up questions about your trip or about chargers near a place. The assistant uses only the simulation and the station data, and says so when the data has no answer.",
+    },
+    glance: {
+      eyebrow: "In short",
+      title: "What this planner does",
+      text: "EV Charge Route checks whether an electric car can reach a destination in the US or Canada, and where it would stop to charge. It uses real charging-station data and a simple, open simulation, so you can see every number it is based on. Then you can ask the assistant about the route or about chargers near a city.",
+      tableTitle: "At a glance",
+      rows: (a: Assumptions, s: Stats) => [
+        ["Data", "AFDC charging stations, US and Canada, downloaded 27 November 2026"],
+        ["Places", `${num("en", s.places)} cities with a usable fast charger`],
+        ["Charging stops", `Public, available DC fast chargers within ${a.corridorKm} km of the line`],
+        ["Distance", "Straight line between places, not real roads"],
+        ["Average speed", `${a.averageSpeedKmh} km/h`],
+        ["Charging stop", `${a.chargeMinutesPerStop} min, up to ${a.chargeToPercent}%`],
+        ["Battery reserve", `${a.reservePercent}%`],
+        ["Assistant", "Google Gemini, answers only from the simulation and the station data"],
+        ["Languages", "English and Georgian"],
+      ],
+    },
+    compare: {
+      eyebrow: "Real results",
+      title: "See where the chargers run out.",
+      text: "Two trips from the simulation, side by side. One reaches its destination. On the other, no fast charger near the straight line is in range, so the plan stops early. Real roads may have more chargers than the straight line, so check the limits below.",
+      inputs: (b: number, r: number) => `${b}% battery · ${r} km range`,
+      ok: (stops: number, km: number, arrival: number) => `${stops} stop${stops === 1 ? "" : "s"} · ${km} km · arrives with ${arrival}%`,
+      stuck: (km: number, rem: number) => `Stops after ${km} km · ${rem} km left`,
     },
     limitsShort: {
       title: "What the data can't tell",
@@ -172,6 +222,7 @@ export const dict = {
       example: "Example",
       exampleHint: "Plan your own trip with the form.",
       time: (min: number) => fmtTime("en", min),
+      chip: (km: number, time: string) => `${km} km · ${time}`,
       map: {
         aria: "Map of the planned route",
         route: "Straight-line route",
@@ -234,6 +285,7 @@ export const dict = {
   ka: {
     langName: "ქართული",
     nav: { planner: "დამგეგმავი", survey: "გამოკითხვა", about: "მონაცემების შესახებ" },
+    theme: { toDark: "მუქ რეჟიმზე გადართვა", toLight: "ღია რეჟიმზე გადართვა" },
     auth: {
       title: "შესვლა EV Charge Route-ში",
       text: "დაგეგმეთ ელექტრომობილის დატენვის გაჩერებები აშშ-სა და კანადაში, ჰკითხეთ ასისტენტს დამტენების შესახებ და დაგვეხმარეთ მოკლე გამოკითხვით.",
@@ -279,25 +331,58 @@ export const dict = {
     } as Record<string, string>,
     callout: { text: "ელექტრომობილს მართავთ? უპასუხეთ 5 მოკლე კითხვას და დაგვეხმარეთ დამგეგმავის გაუმჯობესებაში.", link: "გამოკითხვაში მონაწილეობა" },
     hero: {
-      title: "დაგეგმეთ ელექტრომობილის დატენვის გაჩერებები აშშ-სა და კანადაში",
-      text: "სიმულაცია პირდაპირი ხაზით მანძილით და ამ დაშვებებით. რეალური მგზავრობა უფრო დიდხანს გრძელდება.",
+      title1: "დაგეგმეთ დატენვის გაჩერებები",
+      title2: "გზაში გასვლამდე.",
+      text: "აირჩიეთ ორი ადგილი აშშ-სა ან კანადაში, მიუთითეთ ბატარეის დონე და სრული დატენვის მანძილი და რუკაზე ნახეთ, სად დაიტენებით და მიაღწევთ თუ არა დანიშნულების ადგილს.",
+      cta: "მარშრუტის დაგეგმვა",
+      note: (s: Stats) => `უფასო სასწავლო პროექტი · ${num("ka", s.stations)} დამტენი სადგური მონაცემებში`,
     },
-    chips: (a: Assumptions) => [
-      { icon: "speed" as IconName, value: `${a.averageSpeedKmh} კმ/სთ`, label: "საშუალო სიჩქარე" },
-      { icon: "clock" as IconName, value: `${a.chargeMinutesPerStop} წთ`, label: "ერთი დატენვის გაჩერება" },
-      { icon: "battery" as IconName, value: `${a.chargeToPercent}%`, label: "დატენვა ამ დონემდე" },
-      { icon: "shield" as IconName, value: `${a.reservePercent}%`, label: "ბატარეის რეზერვი" },
-      { icon: "corridor" as IconName, value: `${a.corridorKm} კმ`, label: "ძიების კორიდორი" },
-      { icon: "line" as IconName, value: "პირდაპირი ხაზი", label: "არა რეალური გზები" },
-    ],
     how: {
-      title: "როგორ მუშაობს სიმულაცია",
+      title: "როგორ იქმნება დატენვის გეგმა",
+      subtitle: "სიიდან არჩეული ორი ადგილიდან რუკაზე დატენვის გეგმამდე, ოთხ ნაბიჯში.",
       steps: (a: Assumptions) => [
-        { icon: "pin" as IconName, text: "აირჩიეთ საწყისი და დანიშნულების ადგილი" },
-        { icon: "corridor" as IconName, text: `მოიძებნება DC სწრაფი დამტენები პირდაპირი ხაზიდან ${a.corridorKm} კმ-ის ფარგლებში` },
-        { icon: "car" as IconName, text: `მანქანა მიდის ყველაზე შორეულ მისაწვდომ დამტენამდე ${a.reservePercent}%-იანი რეზერვით` },
-        { icon: "bolt" as IconName, text: `იტენება ${a.chargeToPercent}%-მდე ${a.chargeMinutesPerStop} წთ-ში და ასე მეორდება ჩასვლამდე` },
+        { title: "აირჩიეთ ორი ადგილი", text: "აირჩიეთ საწყისი და დანიშნულების ადგილი სიიდან, შემდეგ მიუთითეთ ბატარეის დონე და მანძილი." },
+        { title: "დამტენები გზაზე", text: `შესაძლო გაჩერებებია საჯარო DC სწრაფი დამტენები პირდაპირი ხაზიდან ${a.corridorKm} კმ-ის ფარგლებში.` },
+        { title: "ყველაზე შორეულ დამტენამდე", text: `მანქანა მიდის ყველაზე შორეულ დამტენამდე, რომელსაც ${a.reservePercent}%-იანი რეზერვით მიაღწევს.` },
+        { title: "დატენვა და გამეორება", text: `იტენება ${a.chargeToPercent}%-მდე ${a.chargeMinutesPerStop} წთ-ში და ასე მეორდება, სანამ დანიშნულების ადგილი მისაწვდომი არ გახდება.` },
       ],
+      example: (e: ExampleLine) =>
+        `მაგალითი მონაცემებიდან: ${e.from} → ${e.to}, ბატარეა ${e.battery}%, მანძილი ${e.range} კმ: ${e.stops} დატენვის გაჩერება, ${e.km} კმ, დაახლოებით ${e.time}, ჩასვლა ${e.arrival}%-ით.`,
+    },
+    facts: (s: Stats) => [
+      { icon: "plug" as IconName, text: `${num("ka", s.stations)} დამტენი სადგური AFDC-დან` },
+      { icon: "bolt" as IconName, text: `${num("ka", s.fast)} საჯარო DC სწრაფი დამტენი გაჩერებისთვის` },
+      { icon: "line" as IconName, text: "პირდაპირი ხაზის სიმულაცია, ყველა დაშვება ჩანს" },
+      { icon: "globe" as IconName, text: "ინგლისურად და ქართულად" },
+    ],
+    assistantSection: {
+      title: "ჰკითხეთ ასისტენტს",
+      text: "დასვით დამატებითი კითხვები მარშრუტზე ან რომელიმე ადგილთან ახლოს მდებარე დამტენებზე. ასისტენტი იყენებს მხოლოდ სიმულაციასა და სადგურების მონაცემებს და გეტყვით, თუ მონაცემებში პასუხი არ არის.",
+    },
+    glance: {
+      eyebrow: "მოკლედ",
+      title: "რას აკეთებს დამგეგმავი",
+      text: "EV Charge Route ამოწმებს, მიაღწევს თუ არა ელექტრომობილი დანიშნულების ადგილს აშშ-სა ან კანადაში და სად უნდა გაჩერდეს დასატენად. ის იყენებს დამტენი სადგურების რეალურ მონაცემებს და მარტივ, ღია სიმულაციას, ამიტომ ყველა რიცხვი, რასაც ეყრდნობა, ჩანს. შემდეგ შეგიძლიათ ასისტენტს ჰკითხოთ მარშრუტზე ან ქალაქთან ახლოს მდებარე დამტენებზე.",
+      tableTitle: "ერთი შეხედვით",
+      rows: (a: Assumptions, s: Stats) => [
+        ["მონაცემები", "AFDC დამტენი სადგურები, აშშ და კანადა, ჩამოტვირთულია 2026 წლის 27 ნოემბერს"],
+        ["ადგილები", `${num("ka", s.places)} ქალაქი გამოსადეგი სწრაფი დამტენით`],
+        ["დატენვის გაჩერებები", `საჯარო, ხელმისაწვდომი DC სწრაფი დამტენები ხაზიდან ${a.corridorKm} კმ-ის ფარგლებში`],
+        ["მანძილი", "პირდაპირი ხაზი ადგილებს შორის, არა რეალური გზები"],
+        ["საშუალო სიჩქარე", `${a.averageSpeedKmh} კმ/სთ`],
+        ["დატენვის გაჩერება", `${a.chargeMinutesPerStop} წთ, ${a.chargeToPercent}%-მდე`],
+        ["ბატარეის რეზერვი", `${a.reservePercent}%`],
+        ["ასისტენტი", "Google Gemini, პასუხობს მხოლოდ სიმულაციისა და სადგურების მონაცემებით"],
+        ["ენები", "ინგლისური და ქართული"],
+      ],
+    },
+    compare: {
+      eyebrow: "რეალური შედეგები",
+      title: "ნახეთ, სად თავდება დამტენები.",
+      text: "ორი მგზავრობა სიმულაციიდან, გვერდიგვერდ. ერთი დანიშნულების ადგილს აღწევს. მეორეზე პირდაპირ ხაზთან ახლოს მისაწვდომ მანძილზე სწრაფი დამტენი აღარ არის, ამიტომ გეგმა ადრე წყდება. რეალურ გზებზე შეიძლება მეტი დამტენი იყოს, ამიტომ იხილეთ შეზღუდვები ქვემოთ.",
+      inputs: (b: number, r: number) => `ბატარეა ${b}% · მანძილი ${r} კმ`,
+      ok: (stops: number, km: number, arrival: number) => `${stops} გაჩერება · ${km} კმ · ჩასვლა ${arrival}%-ით`,
+      stuck: (km: number, rem: number) => `ჩერდება ${km} კმ-ზე · დარჩა ${rem} კმ`,
     },
     limitsShort: {
       title: "რას ვერ გვეუბნება მონაცემები",
@@ -385,6 +470,7 @@ export const dict = {
       example: "მაგალითი",
       exampleHint: "დაგეგმეთ საკუთარი მარშრუტი ფორმით.",
       time: (min: number) => fmtTime("ka", min),
+      chip: (km: number, time: string) => `${km} კმ · ${time}`,
       map: {
         aria: "დაგეგმილი მარშრუტის რუკა",
         route: "მარშრუტი პირდაპირი ხაზით",

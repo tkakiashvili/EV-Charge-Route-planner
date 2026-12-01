@@ -22,7 +22,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${plexSans.variable} ${notoGeorgian.variable}`}>
+    <html lang="en" className={`${plexSans.variable} ${notoGeorgian.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Applies a saved light/dark choice before the first paint, so the page never flashes the wrong theme. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`,
+          }}
+        />
+      </head>
       <body>
         <AuthProvider>
           <LangProvider>

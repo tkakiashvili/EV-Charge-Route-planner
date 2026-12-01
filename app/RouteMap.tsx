@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RouteResult } from "@/lib/simulate";
 import type { Dict } from "./i18n";
 
@@ -39,10 +39,27 @@ export default function RouteMap({ route, t }: { route: OkRoute; t: Dict }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
+  const fittedRoute = useRef<OkRoute | null>(null);
+  // Changes when the light/dark theme changes, so the lines are redrawn in the new colors.
+  const [themeTick, setThemeTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setThemeTick((n) => n + 1);
+    const observer = new MutationObserver(bump);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    media.addEventListener("change", bump);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", bump);
+    };
+  }, []);
 
   useEffect(() => {
     if (!box.current) return;
-    const m = L.map(box.current, { scrollWheelZoom: false });
+    const m = L.map(box.current, { scrollWheelZoom: false, zoomControl: false });
+    // Zoom buttons bottom-right, so the info chips can sit at the top-left of the map.
+    L.control.zoom({ position: "bottomright" }).addTo(m);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -53,6 +70,7 @@ export default function RouteMap({ route, t }: { route: OkRoute; t: Dict }) {
       m.remove();
       map.current = null;
       layer.current = null;
+      fittedRoute.current = null;
     };
   }, []);
 
@@ -62,7 +80,7 @@ export default function RouteMap({ route, t }: { route: OkRoute; t: Dict }) {
     if (!m || !g || !box.current) return;
     g.clearLayers();
     const css = getComputedStyle(box.current);
-    const accent = css.getPropertyValue("--accent").trim() || "#0a7a57";
+    const accent = css.getPropertyValue("--accent").trim() || "#009689";
     const error = css.getPropertyValue("--error").trim() || "#b42318";
     const s = t.summary;
 
@@ -100,8 +118,12 @@ export default function RouteMap({ route, t }: { route: OkRoute; t: Dict }) {
       )
       .addTo(g);
 
-    m.fitBounds(L.latLngBounds([...driven, dest]), { padding: [36, 36], maxZoom: 11 });
-  }, [route, t]);
+    // Zoom to the trip only when the trip itself changes, not when only the colors or language change.
+    if (fittedRoute.current !== route) {
+      m.fitBounds(L.latLngBounds([...driven, dest]), { padding: [36, 36], maxZoom: 11 });
+      fittedRoute.current = route;
+    }
+  }, [route, t, themeTick]);
 
   return <div ref={box} className="map" role="region" aria-label={t.summary.map.aria} />;
 }

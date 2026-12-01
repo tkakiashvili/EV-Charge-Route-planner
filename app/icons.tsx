@@ -14,7 +14,9 @@ export type IconName =
   | "tag"
   | "globe"
   | "car"
-  | "stop";
+  | "stop"
+  | "sun"
+  | "moon";
 
 const paths: Record<IconName, React.ReactNode> = {
   pin: (
@@ -105,6 +107,13 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M8.5 8.5l7 7M15.5 8.5l-7 7" />
     </>
   ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" fill="currentColor" />
+      <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor" />,
 };
 
 export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
